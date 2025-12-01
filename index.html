@@ -1,0 +1,927 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>DynamoDB 管理工具</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .container {
+            background: white;
+            border-radius: 10px;
+            box-shadow: 0 10px 40px rgba(0, 0, 0, 0.2);
+            padding: 40px;
+            max-width: 1200px;
+            margin: 0 auto;
+        }
+
+        h1 {
+            color: #333;
+            margin-bottom: 30px;
+            text-align: center;
+        }
+
+        h2 {
+            color: #555;
+            margin: 30px 0 15px;
+            padding-bottom: 10px;
+            border-bottom: 2px solid #667eea;
+        }
+
+        .tabs {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 30px;
+            border-bottom: 2px solid #e0e0e0;
+        }
+
+        .tab {
+            padding: 12px 24px;
+            background: none;
+            border: none;
+            cursor: pointer;
+            font-size: 16px;
+            color: #666;
+            transition: all 0.3s;
+            border-bottom: 3px solid transparent;
+        }
+
+        .tab:hover {
+            color: #667eea;
+        }
+
+        .tab.active {
+            color: #667eea;
+            border-bottom-color: #667eea;
+        }
+
+        .tab-content {
+            display: none;
+        }
+
+        .tab-content.active {
+            display: block;
+        }
+
+        .form-group {
+            margin-bottom: 20px;
+        }
+
+        label {
+            display: block;
+            margin-bottom: 8px;
+            color: #555;
+            font-weight: 500;
+        }
+
+        input, select, textarea {
+            width: 100%;
+            padding: 12px;
+            border: 2px solid #e0e0e0;
+            border-radius: 5px;
+            font-size: 14px;
+            transition: border-color 0.3s;
+            font-family: inherit;
+        }
+
+        textarea {
+            min-height: 100px;
+            resize: vertical;
+        }
+
+        input:focus, select:focus, textarea:focus {
+            outline: none;
+            border-color: #667eea;
+        }
+
+        button {
+            padding: 12px 24px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border: none;
+            border-radius: 5px;
+            font-size: 14px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: transform 0.2s;
+        }
+
+        button:hover {
+            transform: translateY(-2px);
+        }
+
+        button:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+        }
+
+        button.secondary {
+            background: #6c757d;
+        }
+
+        button.danger {
+            background: #dc3545;
+        }
+
+        .button-group {
+            display: flex;
+            gap: 10px;
+            margin-top: 20px;
+        }
+
+        .result {
+            margin-top: 20px;
+            padding: 20px;
+            border-radius: 5px;
+            display: none;
+        }
+
+        .result.success {
+            background: #d4edda;
+            border: 1px solid #c3e6cb;
+            color: #155724;
+        }
+
+        .result.error {
+            background: #f8d7da;
+            border: 1px solid #f5c6cb;
+            color: #721c24;
+        }
+
+        .result.info {
+            background: #d1ecf1;
+            border: 1px solid #bee5eb;
+            color: #0c5460;
+        }
+
+        .note {
+            background: #fff3cd;
+            border: 1px solid #ffeaa7;
+            padding: 15px;
+            border-radius: 5px;
+            margin-bottom: 20px;
+            font-size: 14px;
+            color: #856404;
+        }
+
+        .table-info {
+            background: #f8f9fa;
+            padding: 15px;
+            border-radius: 5px;
+            margin: 15px 0;
+        }
+
+        .table-info p {
+            margin: 5px 0;
+        }
+
+        .data-table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 15px;
+        }
+
+        .data-table th,
+        .data-table td {
+            padding: 12px;
+            text-align: left;
+            border-bottom: 1px solid #e0e0e0;
+        }
+
+        .data-table th {
+            background: #f8f9fa;
+            font-weight: 600;
+            color: #555;
+        }
+
+        .data-table tr:hover {
+            background: #f8f9fa;
+        }
+
+        pre {
+            background: #f8f9fa;
+            padding: 15px;
+            border-radius: 5px;
+            overflow-x: auto;
+            font-size: 13px;
+        }
+
+        .connection-status {
+            display: inline-block;
+            padding: 5px 15px;
+            border-radius: 20px;
+            font-size: 12px;
+            font-weight: 600;
+            margin-left: 10px;
+        }
+
+        .connection-status.connected {
+            background: #d4edda;
+            color: #155724;
+        }
+
+        .connection-status.disconnected {
+            background: #f8d7da;
+            color: #721c24;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🗄️ DynamoDB 管理工具 <span id="connectionStatus" class="connection-status disconnected">未連線</span></h1>
+        
+        <div class="tabs">
+            <button class="tab active" onclick="switchTab('connection')">連線設定</button>
+            <button class="tab" onclick="switchTab('tables')">資料表管理</button>
+            <button class="tab" onclick="switchTab('create')">建立資料表</button>
+            <button class="tab" onclick="switchTab('crud')">資料操作</button>
+            <button class="tab" onclick="switchTab('scan')">掃描資料</button>
+        </div>
+
+        <!-- 連線設定 -->
+        <div id="connection" class="tab-content active">
+            <div class="note">
+                <strong>提示：</strong> 如果使用 AWS 預設憑證（例如 AWS CLI 設定或 IAM Role），可以留空 Access Key 欄位。
+            </div>
+
+            <div class="button-group">
+                <button type="button" onclick="document.getElementById('csvFile').click()" class="secondary">從 CSV 匯入憑證</button>
+                <button type="button" onclick="saveCredentials()" class="secondary">儲存憑證到本地</button>
+                <button type="button" onclick="clearCredentials()" class="danger">清除儲存的憑證</button>
+            </div>
+            <input type="file" id="csvFile" accept=".csv" style="display: none;" onchange="importCSV(event)">
+            <div id="importResult" class="result"></div>
+
+            <form id="connectionForm">
+                <div class="form-group">
+                    <label for="region">AWS Region</label>
+                    <input type="text" id="region" placeholder="例如: ap-east-2" value="ap-east-2" list="regionList">
+                    <datalist id="regionList">
+                        <option value="ap-east-2">ap-east-2 (Taipei 台北)</option>
+                        <option value="ap-northeast-1">ap-northeast-1 (Tokyo 東京)</option>
+                        <option value="ap-southeast-1">ap-southeast-1 (Singapore 新加坡)</option>
+                        <option value="ap-southeast-2">ap-southeast-2 (Sydney 雪梨)</option>
+                        <option value="us-east-1">us-east-1 (N. Virginia)</option>
+                        <option value="us-west-2">us-west-2 (Oregon)</option>
+                        <option value="eu-west-1">eu-west-1 (Ireland)</option>
+                    </datalist>
+                </div>
+
+                <div class="form-group">
+                    <label for="accessKeyId">Access Key ID (選填)</label>
+                    <input type="text" id="accessKeyId" placeholder="留空使用預設憑證">
+                </div>
+
+                <div class="form-group">
+                    <label for="secretAccessKey">Secret Access Key (選填)</label>
+                    <input type="password" id="secretAccessKey" placeholder="留空使用預設憑證">
+                </div>
+
+                <div class="form-group">
+                    <label for="endpoint">自訂 Endpoint (選填)</label>
+                    <input type="text" id="endpoint" placeholder="例如: http://localhost:8000 (DynamoDB Local)">
+                </div>
+
+                <button type="submit" id="connectBtn">測試連線</button>
+            </form>
+
+            <div id="connectionResult" class="result"></div>
+        </div>
+
+        <!-- 資料表管理 -->
+        <div id="tables" class="tab-content">
+            <h2>資料表列表</h2>
+            <button onclick="loadTables()">重新載入</button>
+            <div id="tablesResult" class="result"></div>
+
+            <h2>查詢資料表詳細資訊</h2>
+            <div class="form-group">
+                <label for="describeTableName">資料表名稱</label>
+                <input type="text" id="describeTableName" placeholder="輸入資料表名稱">
+            </div>
+            <button onclick="describeTable()">查詢詳細資訊</button>
+            <div id="describeResult" class="result"></div>
+
+            <h2>刪除資料表</h2>
+            <div class="form-group">
+                <label for="deleteTableName">資料表名稱</label>
+                <input type="text" id="deleteTableName" placeholder="輸入要刪除的資料表名稱">
+            </div>
+            <button onclick="deleteTable()" class="danger">刪除資料表</button>
+            <div id="deleteTableResult" class="result"></div>
+        </div>
+
+        <!-- 建立資料表 -->
+        <div id="create" class="tab-content">
+            <div class="note">
+                <strong>提示：</strong> 建立資料表需要定義 Partition Key (必填) 和 Sort Key (選填)。
+            </div>
+
+            <h2>建立新資料表</h2>
+            <div class="form-group">
+                <label for="newTableName">資料表名稱</label>
+                <input type="text" id="newTableName" placeholder="例如: Users">
+            </div>
+
+            <h2>Partition Key (必填)</h2>
+            <div class="form-group">
+                <label for="partitionKeyName">Partition Key 名稱</label>
+                <input type="text" id="partitionKeyName" placeholder="例如: id" value="id">
+            </div>
+            <div class="form-group">
+                <label for="partitionKeyType">Partition Key 類型</label>
+                <select id="partitionKeyType">
+                    <option value="S">String (S)</option>
+                    <option value="N">Number (N)</option>
+                    <option value="B">Binary (B)</option>
+                </select>
+            </div>
+
+            <h2>Sort Key (選填)</h2>
+            <div class="form-group">
+                <label for="sortKeyName">Sort Key 名稱</label>
+                <input type="text" id="sortKeyName" placeholder="留空表示不使用 Sort Key">
+            </div>
+            <div class="form-group">
+                <label for="sortKeyType">Sort Key 類型</label>
+                <select id="sortKeyType">
+                    <option value="S">String (S)</option>
+                    <option value="N">Number (N)</option>
+                    <option value="B">Binary (B)</option>
+                </select>
+            </div>
+
+            <h2>容量設定</h2>
+            <div class="form-group">
+                <label for="billingMode">計費模式</label>
+                <select id="billingMode">
+                    <option value="PAY_PER_REQUEST">按需付費 (PAY_PER_REQUEST)</option>
+                    <option value="PROVISIONED">預配置容量 (PROVISIONED)</option>
+                </select>
+            </div>
+
+            <div id="provisionedSettings" style="display: none;">
+                <div class="form-group">
+                    <label for="readCapacity">讀取容量單位</label>
+                    <input type="number" id="readCapacity" value="5" min="1">
+                </div>
+                <div class="form-group">
+                    <label for="writeCapacity">寫入容量單位</label>
+                    <input type="number" id="writeCapacity" value="5" min="1">
+                </div>
+            </div>
+
+            <button onclick="createTable()">建立資料表</button>
+            <div id="createTableResult" class="result"></div>
+        </div>
+
+        <!-- 資料操作 (CRUD) -->
+        <div id="crud" class="tab-content">
+            <h2>新增資料 (Put Item)</h2>
+            <div class="form-group">
+                <label for="putTableName">資料表名稱</label>
+                <input type="text" id="putTableName" placeholder="輸入資料表名稱">
+            </div>
+            <div class="form-group">
+                <label for="putItem">資料 (JSON 格式)</label>
+                <textarea id="putItem" placeholder='{"id": "123", "name": "範例"}'></textarea>
+            </div>
+            <button onclick="putItem()">新增資料</button>
+            <div id="putResult" class="result"></div>
+
+            <h2>讀取資料 (Get Item)</h2>
+            <div class="form-group">
+                <label for="getTableName">資料表名稱</label>
+                <input type="text" id="getTableName" placeholder="輸入資料表名稱">
+            </div>
+            <div class="form-group">
+                <label for="getKey">Key (JSON 格式)</label>
+                <textarea id="getKey" placeholder='{"id": "123"}'></textarea>
+            </div>
+            <button onclick="getItem()">讀取資料</button>
+            <div id="getResult" class="result"></div>
+
+            <h2>更新資料 (Update Item)</h2>
+            <div class="form-group">
+                <label for="updateTableName">資料表名稱</label>
+                <input type="text" id="updateTableName" placeholder="輸入資料表名稱">
+            </div>
+            <div class="form-group">
+                <label for="updateKey">Key (JSON 格式)</label>
+                <textarea id="updateKey" placeholder='{"id": "123"}'></textarea>
+            </div>
+            <div class="form-group">
+                <label for="updateExpression">Update Expression</label>
+                <input type="text" id="updateExpression" placeholder='SET #name = :name'>
+            </div>
+            <div class="form-group">
+                <label for="updateValues">Expression Values (JSON 格式)</label>
+                <textarea id="updateValues" placeholder='{":name": "新名稱"}'></textarea>
+            </div>
+            <div class="form-group">
+                <label for="updateNames">Expression Names (JSON 格式，選填)</label>
+                <textarea id="updateNames" placeholder='{"#name": "name"}'></textarea>
+            </div>
+            <button onclick="updateItem()">更新資料</button>
+            <div id="updateResult" class="result"></div>
+
+            <h2>刪除資料 (Delete Item)</h2>
+            <div class="form-group">
+                <label for="deleteTableName">資料表名稱</label>
+                <input type="text" id="deleteTableName" placeholder="輸入資料表名稱">
+            </div>
+            <div class="form-group">
+                <label for="deleteKey">Key (JSON 格式)</label>
+                <textarea id="deleteKey" placeholder='{"id": "123"}'></textarea>
+            </div>
+            <button onclick="deleteItem()" class="danger">刪除資料</button>
+            <div id="deleteResult" class="result"></div>
+        </div>
+
+        <!-- 掃描資料 -->
+        <div id="scan" class="tab-content">
+            <h2>掃描資料表</h2>
+            <div class="form-group">
+                <label for="scanTableName">資料表名稱</label>
+                <input type="text" id="scanTableName" placeholder="輸入資料表名稱">
+            </div>
+            <div class="form-group">
+                <label for="scanLimit">限制筆數 (選填)</label>
+                <input type="number" id="scanLimit" placeholder="預設 100" value="100">
+            </div>
+            <button onclick="scanTable()">掃描資料表</button>
+            <div id="scanResult" class="result"></div>
+        </div>
+    </div>
+
+    <script>
+        let awsConfig = null;
+
+        function switchTab(tabName) {
+            document.querySelectorAll('.tab').forEach(tab => tab.classList.remove('active'));
+            document.querySelectorAll('.tab-content').forEach(content => content.classList.remove('active'));
+            
+            event.target.classList.add('active');
+            document.getElementById(tabName).classList.add('active');
+        }
+
+        // 頁面載入時自動載入儲存的憑證
+        document.addEventListener('DOMContentLoaded', () => {
+            loadSavedCredentials();
+
+            const billingMode = document.getElementById('billingMode');
+            const provisionedSettings = document.getElementById('provisionedSettings');
+            
+            billingMode.addEventListener('change', (e) => {
+                if (e.target.value === 'PROVISIONED') {
+                    provisionedSettings.style.display = 'block';
+                } else {
+                    provisionedSettings.style.display = 'none';
+                }
+            });
+
+            // 連線測試
+            document.getElementById('connectionForm').addEventListener('submit', async (e) => {
+                e.preventDefault();
+                const btn = document.getElementById('connectBtn');
+                btn.disabled = true;
+                btn.textContent = '測試中...';
+
+                try {
+                    const result = await apiCall('/test-connection', {});
+                    
+                    if (result.success) {
+                        document.getElementById('connectionStatus').className = 'connection-status connected';
+                        document.getElementById('connectionStatus').textContent = '已連線';
+                        showResult('connectionResult', `
+                            <h3>✅ ${result.message}</h3>
+                            <p>找到 ${result.tableCount} 個資料表</p>
+                            ${result.tables.length > 0 ? `<ul>${result.tables.map(t => `<li>${t}</li>`).join('')}</ul>` : ''}
+                        `, 'success');
+                        
+                        // 連線成功後自動儲存憑證
+                        saveCredentials();
+                    } else {
+                        showResult('connectionResult', `<h3>❌ ${result.message}</h3><p>${result.error}</p>`, 'error');
+                    }
+                } catch (error) {
+                    showResult('connectionResult', `<h3>❌ 連線失敗</h3><p>${error.message}</p>`, 'error');
+                } finally {
+                    btn.disabled = false;
+                    btn.textContent = '測試連線';
+                }
+            });
+        });
+
+        // 載入儲存的憑證
+        function loadSavedCredentials() {
+            try {
+                const saved = localStorage.getItem('awsCredentials');
+                if (saved) {
+                    const credentials = JSON.parse(saved);
+                    document.getElementById('region').value = credentials.region || 'ap-east-2';
+                    document.getElementById('accessKeyId').value = credentials.accessKeyId || '';
+                    document.getElementById('secretAccessKey').value = credentials.secretAccessKey || '';
+                    document.getElementById('endpoint').value = credentials.endpoint || '';
+                    
+                    showResult('importResult', '<p>✅ 已自動載入上次儲存的憑證</p>', 'success');
+                    setTimeout(() => {
+                        document.getElementById('importResult').style.display = 'none';
+                    }, 3000);
+                }
+            } catch (error) {
+                console.error('載入憑證失敗:', error);
+            }
+        }
+
+        // 儲存憑證到 localStorage
+        function saveCredentials() {
+            try {
+                const credentials = {
+                    region: document.getElementById('region').value,
+                    accessKeyId: document.getElementById('accessKeyId').value,
+                    secretAccessKey: document.getElementById('secretAccessKey').value,
+                    endpoint: document.getElementById('endpoint').value
+                };
+                
+                localStorage.setItem('awsCredentials', JSON.stringify(credentials));
+                showResult('importResult', '<p>✅ 憑證已儲存到瀏覽器本地，下次開啟會自動載入</p>', 'success');
+                setTimeout(() => {
+                    document.getElementById('importResult').style.display = 'none';
+                }, 3000);
+            } catch (error) {
+                showResult('importResult', '<p>❌ 儲存失敗: ' + error.message + '</p>', 'error');
+            }
+        }
+
+        // 清除儲存的憑證
+        function clearCredentials() {
+            if (confirm('確定要清除儲存的憑證嗎？')) {
+                localStorage.removeItem('awsCredentials');
+                document.getElementById('region').value = 'ap-east-2';
+                document.getElementById('accessKeyId').value = '';
+                document.getElementById('secretAccessKey').value = '';
+                document.getElementById('endpoint').value = '';
+                showResult('importResult', '<p>✅ 憑證已清除</p>', 'success');
+                setTimeout(() => {
+                    document.getElementById('importResult').style.display = 'none';
+                }, 3000);
+            }
+        }
+
+        // 從 CSV 匯入憑證
+        function importCSV(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                try {
+                    const text = e.target.result;
+                    const lines = text.split('\n');
+                    
+                    // 跳過標題行，讀取第二行資料
+                    if (lines.length < 2) {
+                        showResult('importResult', '<p>❌ CSV 檔案格式不正確</p>', 'error');
+                        return;
+                    }
+
+                    // 解析 CSV（支援逗號分隔）
+                    const dataLine = lines[1].trim();
+                    const values = dataLine.split(',');
+                    
+                    if (values.length >= 2) {
+                        // AWS CSV 格式通常是: Access key ID, Secret access key
+                        document.getElementById('accessKeyId').value = values[0].trim();
+                        document.getElementById('secretAccessKey').value = values[1].trim();
+                        
+                        showResult('importResult', '<p>✅ CSV 匯入成功！Access Key 和 Secret Key 已填入</p>', 'success');
+                        setTimeout(() => {
+                            document.getElementById('importResult').style.display = 'none';
+                        }, 3000);
+                    } else {
+                        showResult('importResult', '<p>❌ CSV 格式不正確，請確認檔案包含 Access Key ID 和 Secret Access Key</p>', 'error');
+                    }
+                } catch (error) {
+                    showResult('importResult', '<p>❌ 匯入失敗: ' + error.message + '</p>', 'error');
+                }
+            };
+            reader.readAsText(file);
+            
+            // 清空 input，允許重複選擇同一個檔案
+            event.target.value = '';
+        }
+
+        function getAWSConfig() {
+            return {
+                region: document.getElementById('region').value,
+                accessKeyId: document.getElementById('accessKeyId').value,
+                secretAccessKey: document.getElementById('secretAccessKey').value,
+                endpoint: document.getElementById('endpoint').value
+            };
+        }
+
+        async function apiCall(endpoint, data) {
+            const response = await fetch(`http://localhost:3000${endpoint}`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ ...getAWSConfig(), ...data })
+            });
+            return await response.json();
+        }
+
+        function showResult(elementId, result, type = 'info') {
+            const resultDiv = document.getElementById(elementId);
+            resultDiv.className = `result ${type}`;
+            resultDiv.innerHTML = result;
+            resultDiv.style.display = 'block';
+        }
+
+        // 載入資料表列表
+        async function loadTables() {
+            try {
+                const result = await apiCall('/list-tables', {});
+                if (result.success) {
+                    showResult('tablesResult', `
+                        <h3>資料表列表 (${result.tableCount} 個)</h3>
+                        ${result.tables.length > 0 ? `<ul>${result.tables.map(t => `<li>${t}</li>`).join('')}</ul>` : '<p>沒有資料表</p>'}
+                    `, 'success');
+                } else {
+                    showResult('tablesResult', `<h3>❌ ${result.message}</h3><p>${result.error}</p>`, 'error');
+                }
+            } catch (error) {
+                showResult('tablesResult', `<h3>❌ 錯誤</h3><p>${error.message}</p>`, 'error');
+            }
+        }
+
+        // 查詢資料表詳細資訊
+        async function describeTable() {
+            const tableName = document.getElementById('describeTableName').value;
+            if (!tableName) {
+                showResult('describeResult', '<p>請輸入資料表名稱</p>', 'error');
+                return;
+            }
+
+            try {
+                const result = await apiCall('/describe-table', { tableName });
+                if (result.success) {
+                    const table = result.table;
+                    showResult('describeResult', `
+                        <h3>資料表詳細資訊</h3>
+                        <div class="table-info">
+                            <p><strong>名稱:</strong> ${table.TableName}</p>
+                            <p><strong>狀態:</strong> ${table.TableStatus}</p>
+                            <p><strong>項目數量:</strong> ${table.ItemCount}</p>
+                            <p><strong>大小:</strong> ${(table.TableSizeBytes / 1024).toFixed(2)} KB</p>
+                            <p><strong>建立時間:</strong> ${new Date(table.CreationDateTime).toLocaleString('zh-TW')}</p>
+                        </div>
+                        <h4>Key Schema:</h4>
+                        <pre>${JSON.stringify(table.KeySchema, null, 2)}</pre>
+                        <h4>Attribute Definitions:</h4>
+                        <pre>${JSON.stringify(table.AttributeDefinitions, null, 2)}</pre>
+                    `, 'info');
+                } else {
+                    showResult('describeResult', `<h3>❌ ${result.message}</h3><p>${result.error}</p>`, 'error');
+                }
+            } catch (error) {
+                showResult('describeResult', `<h3>❌ 錯誤</h3><p>${error.message}</p>`, 'error');
+            }
+        }
+
+        // 新增資料
+        async function putItem() {
+            const tableName = document.getElementById('putTableName').value;
+            const itemStr = document.getElementById('putItem').value;
+            
+            if (!tableName || !itemStr) {
+                showResult('putResult', '<p>請填寫所有欄位</p>', 'error');
+                return;
+            }
+
+            try {
+                const item = JSON.parse(itemStr);
+                const result = await apiCall('/put-item', { tableName, item });
+                
+                if (result.success) {
+                    showResult('putResult', '<h3>✅ 資料新增成功</h3>', 'success');
+                } else {
+                    showResult('putResult', `<h3>❌ ${result.message}</h3><p>${result.error}</p>`, 'error');
+                }
+            } catch (error) {
+                showResult('putResult', `<h3>❌ 錯誤</h3><p>${error.message}</p>`, 'error');
+            }
+        }
+
+        // 讀取資料
+        async function getItem() {
+            const tableName = document.getElementById('getTableName').value;
+            const keyStr = document.getElementById('getKey').value;
+            
+            if (!tableName || !keyStr) {
+                showResult('getResult', '<p>請填寫所有欄位</p>', 'error');
+                return;
+            }
+
+            try {
+                const key = JSON.parse(keyStr);
+                const result = await apiCall('/get-item', { tableName, key });
+                
+                if (result.success) {
+                    if (result.item) {
+                        showResult('getResult', `
+                            <h3>✅ 資料讀取成功</h3>
+                            <pre>${JSON.stringify(result.item, null, 2)}</pre>
+                        `, 'success');
+                    } else {
+                        showResult('getResult', '<h3>找不到資料</h3>', 'info');
+                    }
+                } else {
+                    showResult('getResult', `<h3>❌ ${result.message}</h3><p>${result.error}</p>`, 'error');
+                }
+            } catch (error) {
+                showResult('getResult', `<h3>❌ 錯誤</h3><p>${error.message}</p>`, 'error');
+            }
+        }
+
+        // 更新資料
+        async function updateItem() {
+            const tableName = document.getElementById('updateTableName').value;
+            const keyStr = document.getElementById('updateKey').value;
+            const updateExpression = document.getElementById('updateExpression').value;
+            const valuesStr = document.getElementById('updateValues').value;
+            const namesStr = document.getElementById('updateNames').value;
+            
+            if (!tableName || !keyStr || !updateExpression || !valuesStr) {
+                showResult('updateResult', '<p>請填寫必填欄位</p>', 'error');
+                return;
+            }
+
+            try {
+                const key = JSON.parse(keyStr);
+                const values = JSON.parse(valuesStr);
+                const names = namesStr ? JSON.parse(namesStr) : null;
+                
+                const result = await apiCall('/update-item', { 
+                    tableName, 
+                    key, 
+                    updateExpression, 
+                    values,
+                    names
+                });
+                
+                if (result.success) {
+                    showResult('updateResult', '<h3>✅ 資料更新成功</h3>', 'success');
+                } else {
+                    showResult('updateResult', `<h3>❌ ${result.message}</h3><p>${result.error}</p>`, 'error');
+                }
+            } catch (error) {
+                showResult('updateResult', `<h3>❌ 錯誤</h3><p>${error.message}</p>`, 'error');
+            }
+        }
+
+        // 刪除資料
+        async function deleteItem() {
+            const tableName = document.getElementById('deleteTableName').value;
+            const keyStr = document.getElementById('deleteKey').value;
+            
+            if (!tableName || !keyStr) {
+                showResult('deleteResult', '<p>請填寫所有欄位</p>', 'error');
+                return;
+            }
+
+            if (!confirm('確定要刪除這筆資料嗎？')) {
+                return;
+            }
+
+            try {
+                const key = JSON.parse(keyStr);
+                const result = await apiCall('/delete-item', { tableName, key });
+                
+                if (result.success) {
+                    showResult('deleteResult', '<h3>✅ 資料刪除成功</h3>', 'success');
+                } else {
+                    showResult('deleteResult', `<h3>❌ ${result.message}</h3><p>${result.error}</p>`, 'error');
+                }
+            } catch (error) {
+                showResult('deleteResult', `<h3>❌ 錯誤</h3><p>${error.message}</p>`, 'error');
+            }
+        }
+
+        // 掃描資料表
+        async function scanTable() {
+            const tableName = document.getElementById('scanTableName').value;
+            const limit = document.getElementById('scanLimit').value;
+            
+            if (!tableName) {
+                showResult('scanResult', '<p>請輸入資料表名稱</p>', 'error');
+                return;
+            }
+
+            try {
+                const result = await apiCall('/scan-table', { 
+                    tableName, 
+                    limit: limit ? parseInt(limit) : 100 
+                });
+                
+                if (result.success) {
+                    showResult('scanResult', `
+                        <h3>✅ 掃描完成</h3>
+                        <p>找到 ${result.count} 筆資料</p>
+                        <pre>${JSON.stringify(result.items, null, 2)}</pre>
+                    `, 'success');
+                } else {
+                    showResult('scanResult', `<h3>❌ ${result.message}</h3><p>${result.error}</p>`, 'error');
+                }
+            } catch (error) {
+                showResult('scanResult', `<h3>❌ 錯誤</h3><p>${error.message}</p>`, 'error');
+            }
+        }
+
+        // 建立資料表
+        async function createTable() {
+            const tableName = document.getElementById('newTableName').value;
+            const partitionKeyName = document.getElementById('partitionKeyName').value;
+            const partitionKeyType = document.getElementById('partitionKeyType').value;
+            const sortKeyName = document.getElementById('sortKeyName').value;
+            const sortKeyType = document.getElementById('sortKeyType').value;
+            const billingMode = document.getElementById('billingMode').value;
+            const readCapacity = document.getElementById('readCapacity').value;
+            const writeCapacity = document.getElementById('writeCapacity').value;
+
+            if (!tableName || !partitionKeyName) {
+                showResult('createTableResult', '<p>請填寫資料表名稱和 Partition Key</p>', 'error');
+                return;
+            }
+
+            if (!confirm(`確定要建立資料表 "${tableName}" 嗎？`)) {
+                return;
+            }
+
+            try {
+                const result = await apiCall('/create-table', {
+                    tableName,
+                    partitionKey: { name: partitionKeyName, type: partitionKeyType },
+                    sortKey: sortKeyName ? { name: sortKeyName, type: sortKeyType } : null,
+                    billingMode,
+                    readCapacity: billingMode === 'PROVISIONED' ? parseInt(readCapacity) : null,
+                    writeCapacity: billingMode === 'PROVISIONED' ? parseInt(writeCapacity) : null
+                });
+
+                if (result.success) {
+                    showResult('createTableResult', `
+                        <h3>✅ 資料表建立成功</h3>
+                        <p>資料表 "${tableName}" 正在建立中，狀態: ${result.status}</p>
+                        <p>請稍後再查詢資料表狀態</p>
+                    `, 'success');
+                } else {
+                    showResult('createTableResult', `<h3>❌ ${result.message}</h3><p>${result.error}</p>`, 'error');
+                }
+            } catch (error) {
+                showResult('createTableResult', `<h3>❌ 錯誤</h3><p>${error.message}</p>`, 'error');
+            }
+        }
+
+        // 刪除資料表
+        async function deleteTable() {
+            const tableName = document.getElementById('deleteTableName').value;
+
+            if (!tableName) {
+                showResult('deleteTableResult', '<p>請輸入資料表名稱</p>', 'error');
+                return;
+            }
+
+            if (!confirm(`⚠️ 警告：確定要刪除資料表 "${tableName}" 嗎？\n\n此操作無法復原，所有資料將永久刪除！`)) {
+                return;
+            }
+
+            try {
+                const result = await apiCall('/delete-table', { tableName });
+
+                if (result.success) {
+                    showResult('deleteTableResult', `
+                        <h3>✅ 資料表刪除成功</h3>
+                        <p>資料表 "${tableName}" 正在刪除中</p>
+                    `, 'success');
+                    document.getElementById('deleteTableName').value = '';
+                } else {
+                    showResult('deleteTableResult', `<h3>❌ ${result.message}</h3><p>${result.error}</p>`, 'error');
+                }
+            } catch (error) {
+                showResult('deleteTableResult', `<h3>❌ 錯誤</h3><p>${error.message}</p>`, 'error');
+            }
+        }
+    </script>
+</body>
+</html>
