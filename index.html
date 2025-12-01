@@ -256,6 +256,16 @@
                 <strong>提示：</strong> 如果使用 AWS 預設憑證（例如 AWS CLI 設定或 IAM Role），可以留空 Access Key 欄位。
             </div>
 
+            <div class="note" style="background: #e7f3ff; border-color: #b3d9ff; color: #004085; margin-top: 20px;">
+                <strong>💡 憑證問題排查：</strong>
+                <ul style="margin: 10px 0 0 20px;">
+                    <li>確認 Access Key 和 Secret Key 沒有多餘的空格</li>
+                    <li>到 AWS IAM 確認憑證狀態是否為「啟用」</li>
+                    <li>確認 IAM 使用者有 DynamoDB 權限（例如：AmazonDynamoDBFullAccess）</li>
+                    <li>如果是新建立的憑證，請稍等幾分鐘讓 AWS 同步</li>
+                </ul>
+            </div>
+
             <div class="button-group">
                 <button type="button" onclick="document.getElementById('csvFile').click()" class="secondary">從 CSV 匯入憑證</button>
                 <button type="button" onclick="saveCredentials()" class="secondary">儲存憑證到本地</button>
@@ -517,7 +527,18 @@
                         showResult('connectionResult', `<h3>❌ ${result.message}</h3><p>${result.error}</p>`, 'error');
                     }
                 } catch (error) {
-                    showResult('connectionResult', `<h3>❌ 連線失敗</h3><p>${error.message}</p>`, 'error');
+                    showResult('connectionResult', `
+                        <h3>❌ 連線失敗</h3>
+                        <p><strong>錯誤訊息：</strong>${error.message}</p>
+                        <p><strong>可能原因：</strong></p>
+                        <ul style="margin-left: 20px; margin-top: 10px;">
+                            <li>Access Key 或 Secret Key 輸入錯誤</li>
+                            <li>憑證已過期或被停用</li>
+                            <li>憑證沒有 DynamoDB 存取權限</li>
+                            <li>Region 設定不正確</li>
+                        </ul>
+                        <p style="margin-top: 10px;"><strong>建議：</strong>請到 AWS IAM 確認憑證狀態和權限</p>
+                    `, 'error');
                 } finally {
                     btn.disabled = false;
                     btn.textContent = '測試連線';
